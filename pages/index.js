@@ -17,9 +17,6 @@ export default function Home() {
   return (
     <div className="wrap">
       <BrandHeader />
-      <p className="eyebrow" style={{ textAlign: "center" }}>
-        Simulador de casos clínicos
-      </p>
       <h1 style={{ textAlign: "center" }}>Bienvenida/o</h1>
       <p className="subtitle" style={{ textAlign: "center" }}>
         Casos clínicos ramificados generados con IA, para carreras de la salud.
