@@ -6,6 +6,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import CaseSimulator from "../../components/CaseSimulator";
+import ConsultaChat from "../../components/ConsultaChat";
+import BrandHeader from "../../components/BrandHeader";
 
 // Id anónimo por navegador, solo se usa si el/la estudiante elige guardar
 // su progreso. No requiere cuenta ni datos personales.
@@ -53,20 +55,28 @@ export default function SimuladorPorCodigo() {
     };
   }, [codigo]);
 
-  function resolveOption(nodeIndex, optionIndex) {
-    return fetch("/api/sesiones/" + encodeURIComponent(codigo) + "/responder", {
+  // Modo consulta: sin guardar no queda ningún registro de la conversación
+  // para que la profesora la revise, así que arranca marcado por defecto
+  // (sigue siendo opcional, la o el estudiante puede destildarlo).
+  useEffect(() => {
+    if (caso) setGuardarProgreso(caso.modo === "consulta");
+  }, [caso]);
+
+  function siguienteNodo(nodeIndex, optionIndex) {
+    return fetch("/api/sesiones/" + encodeURIComponent(codigo) + "/siguiente-nodo", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ nodeIndex, optionIndex }),
+      body: JSON.stringify({ deviceToken: obtenerDeviceToken(), nodeIndex, optionIndex }),
     }).then(async (res) => {
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "No se pudo registrar la respuesta");
+      if (!res.ok) throw new Error(data.error || "No se pudo generar el siguiente paso del caso");
       return data;
     });
   }
 
   function getResumen() {
-    return fetch("/api/sesiones/" + encodeURIComponent(codigo) + "/resumen").then(async (res) => {
+    const url = "/api/sesiones/" + encodeURIComponent(codigo) + "/resumen?deviceToken=" + encodeURIComponent(obtenerDeviceToken());
+    return fetch(url).then(async (res) => {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "No se pudo cargar el resumen");
       return data.resumen;
@@ -82,8 +92,30 @@ export default function SimuladorPorCodigo() {
     }).catch(() => {});
   }
 
+  function enviarMensajeConsulta(mensajes) {
+    return fetch("/api/sesiones/" + encodeURIComponent(codigo) + "/consulta", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mensajes }),
+    }).then(async (res) => {
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "No se pudo obtener respuesta de la paciente virtual");
+      return data.respuesta;
+    });
+  }
+
+  function onProgressConsulta(mensajes) {
+    if (!guardarProgreso) return;
+    fetch("/api/progreso", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sesionId, deviceToken: obtenerDeviceToken(), nodoActual: mensajes.length, puntaje: 0, respuestas: mensajes }),
+    }).catch(() => {});
+  }
+
   return (
     <div className="wrap">
+      <BrandHeader compact />
       <p className="eyebrow">Sesión en vivo · {codigo ? String(codigo).toUpperCase() : ""}</p>
       <h1>Caso clínico interactivo</h1>
 
@@ -105,9 +137,15 @@ export default function SimuladorPorCodigo() {
         <>
           <label style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16, fontSize: 14 }}>
             <input type="checkbox" checked={guardarProgreso} onChange={(e) => setGuardarProgreso(e.target.checked)} />
-            Guardar mi progreso para que mi profesora/profesor lo vea (opcional, anónimo)
+            {caso.modo === "consulta"
+              ? "Guardar esta conversación para que tu profesora/profesor la revise (recomendado, anónimo)"
+              : "Guardar mi progreso para que mi profesora/profesor lo vea (opcional, anónimo)"}
           </label>
-          <CaseSimulator caso={caso} resolveOption={resolveOption} getResumen={getResumen} onProgress={onProgress} />
+          {caso.modo === "consulta" ? (
+            <ConsultaChat caso={caso} enviarMensaje={enviarMensajeConsulta} onProgress={onProgressConsulta} />
+          ) : (
+            <CaseSimulator caso={caso} siguienteNodo={siguienteNodo} getResumen={getResumen} onProgress={onProgress} />
+          )}
         </>
       )}
 

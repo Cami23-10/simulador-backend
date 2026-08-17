@@ -3,9 +3,11 @@ import { sanitizeCaseForClient } from "../../../lib/caseUtils";
 
 // Endpoint publico (sin login): el/la estudiante entra con el codigo
 // que dicto el profesor en clase y recibe el caso, nada mas.
-// El caso va sanitizado (sin tier/feedback/points de las opciones): cada
-// eleccion se resuelve en /api/sesiones/[codigo]/responder para que no se
-// pueda ver la respuesta correcta antes de jugar el nodo.
+// El caso va sanitizado (sin tier/feedback/points, y para modos
+// estandar/extendido solo con el nodo 1): cada eleccion se resuelve y el
+// nodo siguiente se genera en /api/sesiones/[codigo]/siguiente-nodo, para
+// que no se pueda ver la respuesta correcta ni el resto del caso antes de
+// jugarlo.
 export default async function handler(req, res) {
   if (req.method !== "GET") {
     res.setHeader("Allow", ["GET"]);

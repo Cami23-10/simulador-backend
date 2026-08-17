@@ -2,25 +2,33 @@
    (Etapa 0/1). Mismo sistema visual, ahora compartido por todas las
    páginas React del proyecto. */
 
+/* Paleta y tipografía tomadas de la identidad de marca de CortexSim
+   (Deep Navy / Borgoña / Coral, fuente display tipo slab) para que la
+   plataforma converja visualmente con el logo. Los colores semánticos de
+   tier (success/warning) se mantienen aparte a propósito -son convención
+   clínica universal (verde=correcto, ámbar=precaución)-, pero --danger se
+   hizo converger con la Borgoña de marca ya que ambos son, en esencia, el
+   mismo rojo profundo. */
 :root {
-  --bg: #f2f4f3;
+  --bg: #f4f2ec;
   --paper: #ffffff;
-  --ink: #16302e;
-  --teal: #1f6f64;
-  --teal-tint: #e4eeec;
-  --border: #d8ded9;
-  --muted: #5b6b67;
+  --ink: #001f3f;
+  --accent: #e76f51;
+  --accent-dark: #c85a3f;
+  --accent-tint: #fbeae3;
+  --border: #e3dfd3;
+  --muted: #6b6558;
   --success: #2f7d5d;
   --success-bg: #e3f1e9;
   --success-border: #b7dcc5;
   --warning: #b4711f;
   --warning-bg: #fbeedd;
   --warning-border: #efcfa0;
-  --danger: #b4362a;
-  --danger-bg: #fae7e4;
-  --danger-border: #edbbb2;
-  --monitor-bg: #122624;
-  --font-serif: "Source Serif 4", Georgia, serif;
+  --danger: #9c3c32;
+  --danger-bg: #f5e6e3;
+  --danger-border: #e2bdb3;
+  --monitor-bg: #041322;
+  --font-display: "Roboto Slab", Georgia, serif;
   --font-sans: "Inter", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", monospace;
 }
@@ -50,11 +58,11 @@ body {
   font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--teal);
+  color: var(--accent);
   margin: 0 0 0.5rem;
 }
 h1 {
-  font-family: var(--font-serif);
+  font-family: var(--font-display);
   font-weight: 600;
   font-size: clamp(26px, 5vw, 34px);
   margin: 0 0 0.35rem;
@@ -81,12 +89,12 @@ h1 {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: var(--teal-tint);
-  color: var(--teal);
+  background: var(--accent-tint);
+  color: var(--accent);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--font-serif);
+  font-family: var(--font-display);
   font-weight: 600;
   font-size: 16px;
   flex-shrink: 0;
@@ -105,7 +113,7 @@ h1 {
   font-size: 10.5px;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--teal);
+  color: var(--accent);
   margin: 0.85rem 0 4px;
 }
 .section-label.first {
@@ -120,29 +128,123 @@ h1 {
 }
 .monitor {
   background: var(--monitor-bg);
+  background-image: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0px, rgba(255, 255, 255, 0.025) 1px, transparent 1px, transparent 22px);
+  border: 1px solid #020c16;
   border-radius: 14px;
   padding: 1rem 1.1rem;
   margin-bottom: 1.1rem;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
   gap: 10px;
+  box-shadow: inset 0 0 26px rgba(0, 0, 0, 0.4);
+}
+.monitor-metric {
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  padding-left: 10px;
+}
+.monitor-metric:first-child {
+  border-left: none;
+  padding-left: 0;
 }
 .monitor-label {
   font-family: var(--font-mono);
   font-size: 10.5px;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #8fb3ac;
-  margin-bottom: 3px;
+  color: #5c7a99;
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.monitor-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #3ddc97;
+  box-shadow: 0 0 4px #3ddc97;
+  flex-shrink: 0;
+}
+.monitor-dot.warn {
+  background: #ff5252;
+  box-shadow: 0 0 5px #ff5252;
+  animation: parpadeo-monitor 1s ease-in-out infinite;
 }
 .monitor-value {
   font-family: var(--font-mono);
-  font-weight: 600;
-  font-size: 17px;
-  color: #b9f0d6;
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: 0.01em;
+}
+.monitor-value.ch-pa {
+  color: #ff8a80;
+}
+.monitor-value.ch-fc {
+  color: #4dff9e;
+}
+.monitor-value.ch-fr {
+  color: #ffe066;
+}
+.monitor-value.ch-temp {
+  color: #8ecbff;
+}
+.monitor-value.ch-sat {
+  color: #4dd0e1;
+}
+.monitor-value.ch-extra {
+  color: #c792ea;
 }
 .monitor-value.warn {
-  color: #f5b98a;
+  color: #ff5252 !important;
+}
+.monitor-value span {
+  display: inline-block;
+}
+.monitor-blink {
+  animation: parpadeo-monitor 1s ease-in-out infinite;
+}
+.fc-pulse {
+  animation: latido-monitor 1.15s ease-in-out infinite;
+}
+@keyframes parpadeo-monitor {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+@keyframes latido-monitor {
+  0%, 100% {
+    transform: scale(1);
+  }
+  15% {
+    transform: scale(1.12);
+  }
+  30% {
+    transform: scale(1);
+  }
+}
+.timer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--accent-tint);
+  border: 1px solid var(--border);
+  padding: 5px 14px;
+  border-radius: 999px;
+  margin: 0 0 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .monitor-blink,
+  .fc-pulse,
+  .monitor-dot.warn {
+    animation: none;
+  }
 }
 .risk-wrap {
   margin-bottom: 1.25rem;
@@ -156,7 +258,7 @@ h1 {
 }
 .risk-track {
   height: 7px;
-  background: var(--teal-tint);
+  background: var(--accent-tint);
   border-radius: 6px;
   overflow: hidden;
 }
@@ -188,7 +290,7 @@ h1 {
   background: var(--border);
 }
 .dot.on {
-  background: var(--teal);
+  background: var(--accent);
 }
 .node-text {
   font-size: 15.5px;
@@ -219,7 +321,7 @@ select {
 input[type="text"]:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
-  outline: 2px solid var(--teal);
+  outline: 2px solid var(--accent);
 }
 textarea {
   resize: vertical;
@@ -247,11 +349,11 @@ button {
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 .choice-btn:hover {
-  border-color: var(--teal);
-  background: var(--teal-tint);
+  border-color: var(--accent);
+  background: var(--accent-tint);
 }
 .choice-btn:focus-visible {
-  outline: 2px solid var(--teal);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 .primary-btn {
@@ -260,7 +362,7 @@ button {
   justify-content: center;
   gap: 6px;
   width: 100%;
-  background: var(--teal);
+  background: var(--accent);
   color: #fff;
   border: none;
   border-radius: 10px;
@@ -268,7 +370,7 @@ button {
   font-weight: 500;
 }
 .primary-btn:hover {
-  background: #195a51;
+  background: var(--accent-dark);
 }
 .primary-btn:disabled {
   opacity: 0.6;
@@ -288,8 +390,8 @@ button {
   font-weight: 500;
 }
 .secondary-btn:hover {
-  background: var(--teal-tint);
-  border-color: var(--teal);
+  background: var(--accent-tint);
+  border-color: var(--accent);
 }
 .feedback-panel {
   border-radius: 12px;
@@ -344,8 +446,8 @@ button {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  border: 3px solid var(--teal-tint);
-  border-top-color: var(--teal);
+  border: 3px solid var(--accent-tint);
+  border-top-color: var(--accent);
   animation: spin 0.8s linear infinite;
   margin: 0 auto 1rem;
 }
@@ -367,20 +469,52 @@ button {
   font-size: 32px;
   font-weight: 600;
   letter-spacing: 0.12em;
-  color: var(--teal);
+  color: var(--accent);
   text-align: center;
   padding: 1.1rem;
-  background: var(--teal-tint);
+  background: var(--accent-tint);
   border-radius: 12px;
   margin-bottom: 0.75rem;
 }
 .home-link {
   display: block;
-  color: var(--teal);
+  color: var(--accent);
   font-size: 13.5px;
   margin-bottom: 1.5rem;
   text-decoration: none;
 }
 .home-link:hover {
   text-decoration: underline;
+}
+.brand-header {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 1.75rem;
+}
+.brand-logo {
+  display: block;
+  height: 108px;
+  width: auto;
+}
+.brand-header.compact {
+  justify-content: flex-start;
+  margin-bottom: 1.1rem;
+}
+.brand-header.compact .brand-logo {
+  height: 46px;
+}
+.brand-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 2.5rem;
+  color: var(--muted);
+  font-size: 12px;
+}
+.brand-footer img {
+  height: 20px;
+  width: auto;
+  border-radius: 4px;
+  opacity: 0.9;
 }

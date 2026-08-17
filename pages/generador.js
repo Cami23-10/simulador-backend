@@ -1,20 +1,45 @@
 // Página para profesoras/profesores: arma el formulario del caso, llama a
-// /api/generar-caso (el servidor hace los 5 llamados a Claude con la API
+// /api/generar-caso (el servidor hace los llamados a Claude con la API
 // key protegida) y, una vez generado, permite activar una sesión en vivo
 // con código de acceso para que las/los estudiantes entren sin cuenta.
 //
-// Portado desde generador_casos_clinicos.html (Etapa 1), separando la
-// vista previa del caso en <CaseSimulator /> para reutilizarla también en
-// /simulador/[codigo].
+// Requiere sesión (ver /login): el syllabus se sube una sola vez en
+// /perfil, no acá — /api/generar-caso reutiliza el perfil_semestre guardado
+// según quién esté autenticada/o.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/router";
 import CaseSimulator from "../components/CaseSimulator";
+import ConsultaChat from "../components/ConsultaChat";
+import BrandHeader from "../components/BrandHeader";
 import { normalizeCase } from "../lib/caseUtils";
 import { CASO_EJEMPLO } from "../lib/ejemploCaso";
+import { getSupabaseBrowser } from "../lib/supabaseClient";
 
-const FORM_INICIAL = { tema: "", ra: "", perfil: "", estilo: "Empático", tono: "Técnico-médico", limites: "" };
+// Id anónimo por navegador, para que la profesora también pueda probar la
+// ramificación real de un caso recién generado (necesita sesión activa,
+// igual que el modo consulta — ver siguienteNodoPreview más abajo).
+function obtenerDeviceToken() {
+  if (typeof window === "undefined") return null;
+  let token = localStorage.getItem("simulador_device_token");
+  if (!token) {
+    token = crypto.randomUUID();
+    localStorage.setItem("simulador_device_token", token);
+  }
+  return token;
+}
+
+const FORM_INICIAL = { tema: "", ra: "", modo: "estandar", estilo: "Empático", tono: "Técnico-médico", limites: "" };
+
+const MODOS = [
+  { id: "extendido", label: "Ficha clínica completa (extensa)", desc: "Anamnesis, examen físico y exámenes completos, visibles desde el inicio." },
+  { id: "estandar", label: "Caso clínico estándar", desc: "La versión actual: expone algunos datos de la paciente, el resto se descubre jugando." },
+  { id: "consulta", label: "Consulta real (chat libre)", desc: "El/la estudiante escribe preguntas y una IA responde en el rol de la paciente." },
+];
 
 export default function Generador() {
+  const router = useRouter();
+  const [sesionAuth, setSesionAuth] = useState(undefined); // undefined = cargando, null = sin sesión
   const [pantalla, setPantalla] = useState("form"); // form | loading | error | preview
   const [form, setForm] = useState(FORM_INICIAL);
   const [caso, setCaso] = useState(null);
@@ -24,14 +49,26 @@ export default function Generador() {
   const [sesionError, setSesionError] = useState("");
   const [activandoSesion, setActivandoSesion] = useState(false);
 
+  useEffect(() => {
+    const supabase = getSupabaseBrowser();
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => {
+      if (!data.session) {
+        router.push("/login");
+        return;
+      }
+      setSesionAuth(data.session);
+    });
+  }, []);
+
   function actualizarCampo(campo, valor) {
     setForm((f) => ({ ...f, [campo]: valor }));
   }
 
   async function generar(e) {
     e.preventDefault();
-    if (!form.tema.trim() || !form.ra.trim() || !form.perfil.trim()) {
-      setErrorMsg("Completa al menos el tema clínico, el RA y el perfil de egreso.");
+    if (!form.tema.trim() || !form.ra.trim()) {
+      setErrorMsg("Completa al menos el tema clínico y el resultado de aprendizaje.");
       setPantalla("error");
       return;
     }
@@ -41,7 +78,7 @@ export default function Generador() {
     try {
       const res = await fetch("/api/generar-caso", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + sesionAuth.access_token },
         body: JSON.stringify(form),
       });
       const data = await res.json();
@@ -86,6 +123,39 @@ export default function Generador() {
     }
   }
 
+  function enviarMensajeConsultaPreview(mensajes) {
+    return fetch("/api/sesiones/" + encodeURIComponent(sesion.codigo) + "/consulta", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mensajes }),
+    }).then(async (res) => {
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "No se pudo obtener respuesta de la paciente virtual");
+      return data.respuesta;
+    });
+  }
+
+  function siguienteNodoPreview(nodeIndex, optionIndex) {
+    return fetch("/api/sesiones/" + encodeURIComponent(sesion.codigo) + "/siguiente-nodo", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ deviceToken: obtenerDeviceToken(), nodeIndex, optionIndex }),
+    }).then(async (res) => {
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "No se pudo generar el siguiente paso del caso");
+      return data;
+    });
+  }
+
+  function getResumenPreview() {
+    const url = "/api/sesiones/" + encodeURIComponent(sesion.codigo) + "/resumen?deviceToken=" + encodeURIComponent(obtenerDeviceToken());
+    return fetch(url).then(async (res) => {
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "No se pudo cargar el resumen");
+      return data.resumen;
+    });
+  }
+
   function volverAlFormulario() {
     setPantalla("form");
     setCaso(null);
@@ -94,14 +164,22 @@ export default function Generador() {
     setSesionError("");
   }
 
+  if (sesionAuth === undefined) return null;
+
   return (
     <div className="wrap">
       <a className="home-link" href="/">
         ← Volver al inicio
       </a>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <BrandHeader compact />
+        <a href="/perfil" className="footnote" style={{ marginTop: 0 }}>
+          Mi perfil
+        </a>
+      </div>
       <p className="eyebrow">Módulo profesora/profesor · Generador de casos</p>
       <h1>Casos clínicos interactivos</h1>
-      <p className="subtitle">Completa los datos de la clase y la IA arma el caso ramificado completo.</p>
+      <p className="subtitle">Completa los datos del caso y la IA lo arma completo (usa el syllabus que guardaste en tu perfil).</p>
 
       {pantalla === "form" && (
         <form onSubmit={generar}>
@@ -117,7 +195,7 @@ export default function Generador() {
               />
             </div>
             <div className="field">
-              <label htmlFor="f-ra">Resultado de aprendizaje (RA)</label>
+              <label htmlFor="f-ra">Resultado de aprendizaje esperado (RA)</label>
               <textarea
                 id="f-ra"
                 rows={2}
@@ -127,14 +205,19 @@ export default function Generador() {
               />
             </div>
             <div className="field">
-              <label htmlFor="f-perfil">Perfil de egreso</label>
-              <textarea
-                id="f-perfil"
-                rows={2}
-                placeholder="Ej: Matrona/ón capaz de tomar decisiones autónomas en urgencias obstétricas"
-                value={form.perfil}
-                onChange={(e) => actualizarCampo("perfil", e.target.value)}
-              />
+              <label>Modo del simulador</label>
+              {MODOS.map((m) => (
+                <label key={m.id} style={{ display: "flex", alignItems: "flex-start", gap: 8, marginTop: 8, fontWeight: "normal" }}>
+                  <input type="radio" name="modo" checked={form.modo === m.id} onChange={() => actualizarCampo("modo", m.id)} style={{ marginTop: 3 }} />
+                  <span>
+                    <strong>{m.label}</strong>
+                    <br />
+                    <span className="footnote" style={{ margin: 0 }}>
+                      {m.desc}
+                    </span>
+                  </span>
+                </label>
+              ))}
             </div>
             <div className="row2">
               <div className="field">
@@ -180,7 +263,7 @@ export default function Generador() {
       {pantalla === "loading" && (
         <div className="loading-wrap">
           <div className="spinner" />
-          <p className="loading-text">Generando el caso con IA (ficha del paciente + 4 nodos + finales)... esto puede tardar entre 30 y 60 segundos.</p>
+          <p className="loading-text">Generando el caso con IA (ficha del paciente y el resto del caso)... esto puede tardar entre 30 y 90 segundos.</p>
         </div>
       )}
 
@@ -190,11 +273,7 @@ export default function Generador() {
             <p className="feedback-label">No se pudo generar el caso</p>
             <p className="feedback-text">{errorMsg}</p>
           </div>
-          <button className="primary-btn" onClick={generar}>
-            Reintentar
-          </button>
-          <div style={{ height: 10 }} />
-          <button className="secondary-btn" style={{ width: "100%" }} onClick={volverAlFormulario}>
+          <button className="primary-btn" onClick={() => setPantalla("form")}>
             Volver al formulario
           </button>
         </div>
@@ -230,7 +309,34 @@ export default function Generador() {
               </div>
             )}
           </div>
-          <CaseSimulator caso={caso} onRestart={volverAlFormulario} restartLabel="Generar otro caso" />
+          {caso.modo === "consulta" ? (
+            sesion ? (
+              <ConsultaChat caso={caso} enviarMensaje={enviarMensajeConsultaPreview} />
+            ) : (
+              <div className="card">
+                <p className="section-text">Activa una sesión en vivo para poder probar la conversación con la paciente virtual (corre contra el servidor, no localmente).</p>
+              </div>
+            )
+          ) : casoId ? (
+            sesion ? (
+              <CaseSimulator
+                caso={caso}
+                siguienteNodo={siguienteNodoPreview}
+                getResumen={getResumenPreview}
+                onRestart={volverAlFormulario}
+                restartLabel="Generar otro caso"
+              />
+            ) : (
+              <div className="card">
+                <p className="section-text">
+                  Cada elección se ramifica en vivo (se genera con IA en el momento a partir de lo que se elige), así que para probarlo de punta a punta
+                  activa primero una sesión en vivo.
+                </p>
+              </div>
+            )
+          ) : (
+            <CaseSimulator caso={caso} onRestart={volverAlFormulario} restartLabel="Generar otro caso" />
+          )}
         </div>
       )}
 

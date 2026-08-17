@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useRouter } from "next/router";
+import BrandHeader from "../components/BrandHeader";
+import BrandFooter from "../components/BrandFooter";
 
 export default function Home() {
   const router = useRouter();
@@ -14,9 +16,14 @@ export default function Home() {
 
   return (
     <div className="wrap">
-      <p className="eyebrow">Simulador de casos clínicos</p>
-      <h1>Bienvenida/o</h1>
-      <p className="subtitle">Casos clínicos ramificados generados con IA, para carreras de la salud.</p>
+      <BrandHeader />
+      <p className="eyebrow" style={{ textAlign: "center" }}>
+        Simulador de casos clínicos
+      </p>
+      <h1 style={{ textAlign: "center" }}>Bienvenida/o</h1>
+      <p className="subtitle" style={{ textAlign: "center" }}>
+        Casos clínicos ramificados generados con IA, para carreras de la salud.
+      </p>
 
       <div className="card">
         <p className="section-label first">Soy profesora/profesor</p>
@@ -54,6 +61,7 @@ export default function Home() {
       </div>
 
       <p className="footnote">Contenido generado por IA, siempre revisado clínicamente antes de usarse en clase.</p>
+      <BrandFooter />
     </div>
   );
 }

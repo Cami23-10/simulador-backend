@@ -1,49 +1,62 @@
 import { callClaude } from "../../lib/anthropic";
-import { getSupabaseAdmin } from "../../lib/supabase";
-import {
-  buildSystemPatient,
-  buildSystemNode1,
-  buildSystemNode2,
-  buildSystemNode3,
-  buildSystemNode4Endings,
-  vitalsSummary,
-  normalizeCase,
-} from "../../lib/prompts";
+import { getSupabaseAdmin, getProfesorFromRequest } from "../../lib/supabase";
+import { seleccionarFuentes } from "../../lib/knowledge";
+import { buildSystemPatient, buildSystemNode1, buildSystemGuionConsulta, vitalsSummary, computeVitalDisplay } from "../../lib/prompts";
 
-async function generarCaso(form) {
-  const basePrompt =
+export const config = { api: { bodyParser: { sizeLimit: "10mb" } } };
+
+const MODOS_VALIDOS = ["extendido", "estandar", "consulta"];
+
+function basePrompt(form, perfilSemestre) {
+  return (
     "Tema clinico: " + form.tema +
     "\nResultado de Aprendizaje: " + form.ra +
-    "\nPerfil de egreso: " + form.perfil +
+    (perfilSemestre ? "\nContexto del semestre/curso (segun el syllabus subido): " + perfilSemestre : "") +
     "\nEstilo docente: " + form.estilo +
     "\nTono: " + form.tono +
-    (form.limites ? "\nLimites eticos y formativos: " + form.limites : "");
+    (form.limites ? "\nLimites eticos y formativos: " + form.limites : "")
+  );
+}
 
-  const p1 = await callClaude(buildSystemPatient(form.tema), "Genera la ficha/anamnesis del paciente.\n" + basePrompt);
+// Modos estandar/extendido: SOLO se genera la ficha + nodo 1 acá. Los
+// nodos 2-4 y el desenlace se generan EN VIVO, uno por uno, condicionados a
+// la eleccion real de cada estudiante (ver ramificación real en
+// pages/api/sesiones/[codigo]/siguiente-nodo.js) — así cada partida es
+// distinta según lo que se elige, no solo el desenlace final.
+async function generarCasoRamificado(form, perfilSemestre, modo) {
+  const base = basePrompt(form, perfilSemestre);
+
+  const p1 = await callClaude(buildSystemPatient(form.tema, modo), "Genera la ficha/anamnesis del paciente.\n" + base);
   if (!p1.patient) throw new Error("la ficha del paciente llegó incompleta");
   const patient = p1.patient;
-  let contexto =
+  patient.vitalesIngreso = computeVitalDisplay(patient.vitalesIngreso);
+  const contexto =
     "Contexto ya establecido del paciente: motivo " + patient.motivo +
     ". Anamnesis: " + patient.anamnesis +
     ". Vitales de ingreso: " + vitalsSummary(patient.vitalesIngreso);
 
-  const r1 = await callClaude(buildSystemNode1(form.tema), "Genera el nodo 1.\n" + basePrompt + "\n" + contexto);
+  const r1 = await callClaude(buildSystemNode1(form.tema), "Genera el nodo 1.\n" + base + "\n" + contexto);
   if (!r1.node) throw new Error("el nodo 1 llegó incompleto");
-  contexto += "\nNodo 1 ya ocurrido: " + r1.node.context + "\nUltimos vitales: " + vitalsSummary(r1.node.vitals);
+  r1.node.vitals = computeVitalDisplay(r1.node.vitals);
 
-  const r2 = await callClaude(buildSystemNode2(form.tema), "Genera el nodo 2, no repitas el nodo 1.\n" + basePrompt + "\n" + contexto);
-  if (!r2.node) throw new Error("el nodo 2 llegó incompleto");
-  contexto += "\nNodo 2 ya ocurrido: " + r2.node.context + "\nUltimos vitales: " + vitalsSummary(r2.node.vitals);
+  return { modo, patient, node1: r1.node, bibliografia: seleccionarFuentes(form.tema) };
+}
 
-  const r3 = await callClaude(buildSystemNode3(form.tema), "Genera el nodo 3, con el giro inesperado.\n" + basePrompt + "\n" + contexto);
-  if (!r3.node) throw new Error("el nodo 3 llegó incompleto");
-  contexto += "\nNodo 3 ya ocurrido: " + r3.node.context + "\nUltimos vitales: " + vitalsSummary(r3.node.vitals);
+async function generarCasoConsulta(form, perfilSemestre) {
+  const base = basePrompt(form, perfilSemestre);
 
-  const r4 = await callClaude(buildSystemNode4Endings(form.tema), "Genera el nodo 4 y los finales.\n" + basePrompt + "\n" + contexto);
-  if (!r4.node || !r4.endings) throw new Error("el nodo 4 o los finales llegaron incompletos");
+  const p1 = await callClaude(buildSystemPatient(form.tema, "estandar"), "Genera la ficha/anamnesis del paciente.\n" + base);
+  if (!p1.patient) throw new Error("la ficha del paciente llegó incompleta");
 
-  const merged = { patient, nodes: [r1.node, r2.node, r3.node, r4.node], endings: r4.endings };
-  return normalizeCase(merged);
+  const g1 = await callClaude(
+    buildSystemGuionConsulta(form.tema),
+    "Genera el guion oculto de la consulta.\n" + base + "\nFicha del paciente ya generada: " + JSON.stringify(p1.patient)
+  );
+  if (!g1.guion) throw new Error("el guion de la consulta llegó incompleto");
+
+  const patient = p1.patient;
+  patient.vitalesIngreso = computeVitalDisplay(patient.vitalesIngreso);
+  return { modo: "consulta", patient, guion: g1.guion, bibliografia: seleccionarFuentes(form.tema) };
 }
 
 export default async function handler(req, res) {
@@ -52,22 +65,28 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Método no permitido" });
   }
 
-  const form = req.body || {};
-  if (!form.tema || !form.ra || !form.perfil) {
-    return res.status(400).json({ error: "Completa al menos el tema clínico, el RA y el perfil de egreso." });
+  const profesor = await getProfesorFromRequest(req);
+  if (!profesor) {
+    return res.status(401).json({ error: "Sesión inválida o expirada. Vuelve a iniciar sesión." });
   }
 
-  try {
-    const caseData = await generarCaso(form);
+  const form = req.body || {};
+  if (!form.tema || !form.ra) {
+    return res.status(400).json({ error: "Completa al menos el tema clínico y el resultado de aprendizaje." });
+  }
+  const modo = MODOS_VALIDOS.includes(form.modo) ? form.modo : "estandar";
+  const perfilSemestre = profesor.perfil_semestre || "";
 
-    // Si Supabase ya está configurado, guarda el caso. Si no, igual devuelve
-    // el resultado (útil mientras se conecta la base de datos).
+  try {
+    const caseData =
+      modo === "consulta" ? await generarCasoConsulta(form, perfilSemestre) : await generarCasoRamificado(form, perfilSemestre, modo);
+
     const supabase = getSupabaseAdmin();
     let casoId = null;
     if (supabase) {
       const { data, error } = await supabase
         .from("casos")
-        .insert({ form, data: caseData })
+        .insert({ profesor_id: profesor.id, form, data: caseData })
         .select("id")
         .single();
       if (error) {
