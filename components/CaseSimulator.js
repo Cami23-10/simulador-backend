@@ -215,10 +215,11 @@ export default function CaseSimulator({ caso, onRestart, restartLabel, siguiente
       getResumen ||
       (() =>
         Promise.resolve(
-          nodosConocidos.map((node, i) => {
-            const correcta = node.options.find((o) => o.tier === "optima");
-            return { nodeIndex: i, context: node.context, label: correcta ? correcta.label : null, feedback: correcta ? correcta.feedback : null };
-          })
+          nodosConocidos.map((node, i) => ({
+            nodeIndex: i,
+            context: node.context,
+            opciones: node.options.map((o) => ({ label: o.label, tier: o.tier, feedback: o.feedback })),
+          }))
         ));
     cargar().then(setResumen);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -312,7 +313,7 @@ export default function CaseSimulator({ caso, onRestart, restartLabel, siguiente
         </div>
         <div className="btn-row">
           <button className="secondary-btn" onClick={() => setScreen("summary")}>
-            Ver respuestas correctas
+            Ver alternativas y justificación
           </button>
           {onRestart ? (
             <button className="secondary-btn" onClick={onRestart}>
@@ -338,26 +339,28 @@ export default function CaseSimulator({ caso, onRestart, restartLabel, siguiente
 
   if (screen === "summary") {
     if (!resumen) {
-      return <p className="loading-text">Cargando respuestas correctas...</p>;
+      return <p className="loading-text">Cargando alternativas...</p>;
     }
     return (
       <div>
         {resumen.map((item) => (
           <div className="card" key={item.nodeIndex}>
             <p className="section-label first">Nodo {item.nodeIndex + 1}</p>
-            <p className="section-text" style={{ marginBottom: 10 }}>
+            <p className="section-text" style={{ marginBottom: 12 }}>
               {item.context}
             </p>
-            <p className="feedback-label" style={{ color: "var(--success)", marginBottom: 2 }}>
-              Respuesta correcta
-            </p>
-            <p className="section-text" style={{ marginBottom: 8 }}>
-              {item.label || "—"}
-            </p>
-            <p className="feedback-label" style={{ color: "var(--success)", marginBottom: 2 }}>
-              Justificación
-            </p>
-            <p className="section-text">{item.feedback || "—"}</p>
+            {item.opciones.map((opt, i) => {
+              const t = TIER[opt.tier];
+              return (
+                <div className={"feedback-panel " + t.className} style={{ marginBottom: 8 }} key={i}>
+                  <p className="feedback-label">
+                    {t.label}
+                    {opt.tier === "optima" ? " (correcta)" : ""}: {opt.label}
+                  </p>
+                  <p className="feedback-text">{opt.feedback}</p>
+                </div>
+              );
+            })}
           </div>
         ))}
         <button className="secondary-btn" style={{ width: "100%" }} onClick={() => setScreen("end")}>

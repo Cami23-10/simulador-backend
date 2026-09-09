@@ -1,10 +1,12 @@
 import { getSupabaseAdmin } from "../../../../lib/supabase";
 
-// Resumen con la respuesta correcta de cada nodo, para la pantalla final
-// ("Ver respuestas correctas"). Como cada partida se ramifica distinto
-// (ver siguiente-nodo.js), el resumen sale de sesion_estado de ESE
-// device_token puntual -son los nodos que esa partida realmente jugó-, no
-// de un árbol fijo por caso.
+// Resumen con las 3 alternativas de cada nodo (no solo la correcta) y su
+// justificación, para la pantalla final ("Ver respuestas correctas") — así
+// se puede repasar por qué cada opción incorrecta lo era, no solo cuál era
+// la correcta. Como cada partida se ramifica distinto (ver
+// siguiente-nodo.js), el resumen sale de sesion_estado de ESE device_token
+// puntual -son los nodos que esa partida realmente jugó-, no de un árbol
+// fijo por caso.
 export default async function handler(req, res) {
   if (req.method !== "GET") {
     res.setHeader("Allow", ["GET"]);
@@ -43,15 +45,11 @@ export default async function handler(req, res) {
     return res.status(404).json({ error: "No se encontró el progreso de esta partida." });
   }
 
-  const resumen = estado.nodos.map((node, i) => {
-    const correcta = node.options.find((o) => o.tier === "optima");
-    return {
-      nodeIndex: i,
-      context: node.context,
-      label: correcta ? correcta.label : null,
-      feedback: correcta ? correcta.feedback : null,
-    };
-  });
+  const resumen = estado.nodos.map((node, i) => ({
+    nodeIndex: i,
+    context: node.context,
+    opciones: node.options.map((o) => ({ label: o.label, tier: o.tier, feedback: o.feedback })),
+  }));
 
   return res.status(200).json({ resumen });
 }

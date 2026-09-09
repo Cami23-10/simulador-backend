@@ -10,8 +10,8 @@ fuente que manda cuando hay conflicto con un manual académico, salvo que la ent
 
 - ⬜ I. Presentación / Objetivos
 - ⬜ II. Antecedentes epidemiológicos y Estrategia Nacional de Salud
-- ⬜ III. Cuidados antenatales anteparto (control preconcepcional, control antenatal)
-- ⬜ IV. Nutrición y embarazo
+- ✅ III. Cuidados antenatales anteparto (control preconcepcional, control antenatal) *(parcial vía `anemia_embarazo`: tamizaje con hemograma en el control prenatal y Tabla 3 -criterios de derivación a nivel secundario/terciario-; falta contrastar el resto del capítulo para otros hallazgos de control antenatal)*
+- ✅ IV. Nutrición y embarazo *(parcial vía `anemia_embarazo`: requerimiento y suplementación de fierro; falta calcio, vitamina D y el resto del capítulo)*
 - ⬜ V. Drogas ilícitas y embarazo
 - ⬜ VI. Ultrasonido de rutina en obstetricia
 - ⬜ VII. Detección y apoyo al tratamiento de la depresión durante el embarazo y el posparto
@@ -57,3 +57,13 @@ Los 5 subcapítulos del bloque "Urgencias obstétricas" (XXXII), los dos capítu
 (MME, feto muerto in útero) y el XI (Metrorragias) ya están completos en el banco. El próximo
 capítulo candidato por relevancia clínica y frecuencia sería el XIII (Diabetes y embarazo) — a
 decidir contigo cuando quieras seguir ampliando.
+
+**2026-08-17 — corrección de nivel de atención:** un caso de anemia en el embarazo generado por
+IA situaba a la paciente en control prenatal (CESFAM/nivel primario) pero le daba conductas
+intrahospitalarias (fármacos EV, manejo de urgencia), algo que APS nunca hace — ahí se deriva.
+Se agregó la entrada `anemia_embarazo` (Cap. III/IV) y, más importante, una regla GENERAL en
+`commonRules` (lib/prompts.js) que aplica a TODOS los casos, no solo anemia: el nivel de atención
+donde arranca el caso queda explícito en la ficha del paciente, y mientras el caso esté en nivel
+primario ninguna opción puede incluir fármacos EV ni manejo de urgencia — la escalada correcta
+ahí es siempre derivar (interconsulta a nivel secundario, o a urgencia/nivel terciario si es
+urgente, con criterio de traslado en ambulancia vs. medios propios según estabilidad).
