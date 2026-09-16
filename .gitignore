@@ -5,3 +5,7 @@ node_modules
 .vercel
 .nimbalyst
 nimbalyst-local
+
+# Fuentes bibliográficas muy pesadas (>100MB, límite de GitHub por archivo):
+# quedan como referencia local para extraer contenido, no se versionan.
+fuentes/obstetricia/Williams-Obstetricia-26a-ed.pdf

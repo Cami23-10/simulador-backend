@@ -33,7 +33,7 @@ No se puede procesar todo de una vez: cada capítulo hay que leerlo y distilarlo
 - ⬜ 23. Corioamnionitis — infección intra amniótica *(cubierto parcialmente dentro de la entrada de RPM vía Guía MINSAL; falta contrastar con el capítulo dedicado del manual)*
 - ⬜ 24. Prevención de sepsis neonatal por Estreptococo grupo B y transmisión VIH
 - ⬜ 25. Infecciones de transmisión sexual durante el embarazo
-- ⬜ 26. Diabetes y embarazo
+- ✅ 26. Diabetes y embarazo *(entrada `diabetes_embarazo`: criterios diagnósticos DMG/DMPG chilenos MINSAL/SOCHIDIAB, objetivos metabólicos, insulinoterapia, momento de interrupción, complementada con Williams Obstetricia cap. 60 para cetoacidosis diabética y perfiles de insulina)*
 - ✅ 27. Metrorragia de la segunda mitad del embarazo *(entrada `metrorragia_segunda_mitad`: vasa previa y acretismo, complementando la Guía Perinatal MINSAL 2015 Cap. XI)*
 - ⬜ 28. Interrupción del embarazo
 - ⬜ 29. Embarazo en vías de prolongación
