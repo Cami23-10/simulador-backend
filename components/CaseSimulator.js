@@ -147,6 +147,7 @@ export default function CaseSimulator({ caso, onRestart, restartLabel, siguiente
   const [respuestas, setRespuestas] = useState([]);
   const [resumen, setResumen] = useState(null);
   const [resolviendo, setResolviendo] = useState(false);
+  const [optionSeleccionada, setOptionSeleccionada] = useState(null);
   const [errorResolviendo, setErrorResolviendo] = useState("");
   const [inicio] = useState(() => Date.now());
   const [ahora, setAhora] = useState(() => Date.now());
@@ -167,6 +168,7 @@ export default function CaseSimulator({ caso, onRestart, restartLabel, siguiente
 
   async function elegirOpcion(idxNodo, idxOpcion) {
     setErrorResolviendo("");
+    setOptionSeleccionada(idxOpcion);
     if (dinamico) {
       setResolviendo(true);
       try {
@@ -201,6 +203,7 @@ export default function CaseSimulator({ caso, onRestart, restartLabel, siguiente
   }
 
   function goNext() {
+    setOptionSeleccionada(null);
     if (nodeIndex < TOTAL_NODOS - 1) {
       setNodeIndex((i) => i + 1);
       setScreen("node");
@@ -239,6 +242,7 @@ export default function CaseSimulator({ caso, onRestart, restartLabel, siguiente
           </div>
           <SectionNote label="Motivo de consulta" text={p.motivo} first />
           <SectionNote label="Anamnesis" text={p.anamnesis} />
+          {p.antropometria ? <SectionNote label="Antropometría" text={p.antropometria} /> : null}
           <SectionNote label="Antecedente psicosocial" text={p.psicosocial} />
           <SectionNote label="Dato de la ficha" text={p.datoFicha} />
           <SectionNote label="Al examen" text={p.hallazgo} />
@@ -262,11 +266,15 @@ export default function CaseSimulator({ caso, onRestart, restartLabel, siguiente
         <RiskMeter score={score} />
         <Monitor v={node.vitals} />
         <p className="node-text">{node.context}</p>
-        {node.options.map((opt, i) => (
-          <button key={i} className="choice-btn" onClick={() => elegirOpcion(nodeIndex, i)} disabled={resolviendo}>
-            {opt.label}
-          </button>
-        ))}
+        {node.options.map((opt, i) => {
+          const seleccionada = optionSeleccionada === i;
+          const claseExtra = seleccionada ? " selected" : resolviendo ? " dimmed" : "";
+          return (
+            <button key={i} className={"choice-btn" + claseExtra} onClick={() => elegirOpcion(nodeIndex, i)} disabled={resolviendo}>
+              {opt.label}
+            </button>
+          );
+        })}
         {resolviendo && <p className="loading-text">Generando la evolución del caso...</p>}
         {errorResolviendo && (
           <p className="feedback-text" style={{ color: "var(--danger)" }}>

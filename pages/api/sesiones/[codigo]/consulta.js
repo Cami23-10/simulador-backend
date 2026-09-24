@@ -1,6 +1,11 @@
 import { getSupabaseAdmin } from "../../../../lib/supabase";
-import { callClaudeTexto } from "../../../../lib/anthropic";
-import { buildSystemPacienteVirtual } from "../../../../lib/prompts";
+import { callClaudeJson, callClaude } from "../../../../lib/anthropic";
+import { buildSystemPacienteVirtual, buildSystemEvaluarConsulta } from "../../../../lib/prompts";
+
+// Cada cuantos mensajes del/la estudiante se revisa (liviano, no en cada
+// turno) si la consulta ya cubrio lo esencial del guion, para sugerir un
+// cierre -nunca forzarlo, ver ConsultaChat.js-.
+const CADA_CUANTOS_TURNOS_EVALUAR = 4;
 
 // Un turno del chat del modo "consulta real": el/la estudiante escribe y
 // esta ruta hace que la IA responda EN EL ROL de la paciente, usando el
@@ -47,8 +52,36 @@ export default async function handler(req, res) {
   const apiMessages = mensajes.map((m) => ({ role: m.role, content: m.text }));
 
   try {
-    const respuesta = await callClaudeTexto(system, apiMessages);
-    return res.status(200).json({ respuesta });
+    let respuesta;
+    let examenNuevo = null;
+    try {
+      const r = await callClaudeJson(system, apiMessages);
+      respuesta = r.respuestaPaciente;
+      examenNuevo = r.examenNuevo || null;
+    } catch (jsonErr) {
+      // El modelo no siguio el formato JSON esta vez (pasa ocasionalmente
+      // en conversaciones largas): en vez de cortar la consulta, se usa el
+      // texto crudo tal cual como respuesta de la paciente. Solo se pierde
+      // la revelacion de examenNuevo en ese turno puntual, no la conversacion.
+      if (!jsonErr.rawText) throw jsonErr;
+      respuesta = jsonErr.rawText.trim();
+    }
+
+    const turnoEstudiante = mensajes.filter((m) => m.role === "user").length;
+    let sugerirCierre = false;
+    if (turnoEstudiante % CADA_CUANTOS_TURNOS_EVALUAR === 0) {
+      const transcripcion = [...mensajes, { role: "assistant", text: respuesta }]
+        .map((m) => (m.role === "user" ? "Estudiante" : "Paciente") + ": " + m.text)
+        .join("\n");
+      try {
+        const evalR = await callClaude(buildSystemEvaluarConsulta(caso.guion), transcripcion);
+        sugerirCierre = !!evalR.cubierto;
+      } catch {
+        sugerirCierre = false; // si falla la evaluacion, no bloquea la consulta
+      }
+    }
+
+    return res.status(200).json({ respuesta, examenNuevo, turnoEstudiante, sugerirCierre });
   } catch (err) {
     return res.status(502).json({ error: err.message || "Error consultando a la paciente virtual." });
   }

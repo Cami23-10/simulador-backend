@@ -91,7 +91,7 @@ la norma nacional en dosis/conductas de primera línea.
 - ⬜ 56. Enfermedades renales y de vías urinarias (p. 994)
 - ⬜ 57. Enfermedades gastrointestinales (p. 1012)
 - ⬜ 58. Enfermedades hepáticas, biliares y pancreáticas (p. 1030)
-- ⬜ 59. Enfermedades hematológicas (p. 1048) *(cubre anemia con más profundidad que `anemia_embarazo`; buen candidato para ampliar esa entrada)*
+- ✅ 59. Enfermedades hematológicas (p. 1048) *(diferencial de anemia y anemia megaloblástica agregados a `anemia_embarazo`; trombocitopenia gestacional/PTI como entrada nueva `trombocitopenia_embarazo`; hemoglobinopatías hereditarias -drepanocitosis, talasemias- quedaron fuera a propósito: excepcionales en la población chilena y con manejo de especialidad que no aplica a la práctica local)*
 - ✅ 60. Diabetes Mellitus (p. 1068) *(entrada `diabetes_embarazo`, combinada con el Cap. 26 del manual Carvajal/García — Chile manda en los puntos de corte diagnósticos, Williams complementa con cetoacidosis diabética y perfiles de insulina)*
 - ⬜ 61. Enfermedades endocrinas (p. 1089)
 - ⬜ 62. Colagenopatías (p. 1109)
@@ -107,8 +107,6 @@ la norma nacional en dosis/conductas de primera línea.
 
 ## Estado actual
 
-Índice recién construido (2026-09-15), nada extraído todavía. Dado el tamaño del libro, la idea es
-ir sacando 1-2 capítulos por vez, priorizados contigo, en vez de intentar todo de una. Candidatos
-con más impacto inmediato: **60. Diabetes Mellitus** (tema pendiente desde el índice de la Guía
-Perinatal) y **59. Enfermedades hematológicas** (para profundizar `anemia_embarazo`, que hoy solo
-usa el capítulo de atención prenatal de MINSAL).
+Los dos capítulos de mayor impacto inmediato (60. Diabetes Mellitus, 59. Enfermedades hematológicas)
+ya están incorporados al banco (2026-09-19). Dado el tamaño del libro, se sigue sacando 1-2 capítulos
+por vez, priorizados con Cami, en vez de intentar todo de una.

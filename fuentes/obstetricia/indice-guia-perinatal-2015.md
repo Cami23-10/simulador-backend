@@ -20,7 +20,7 @@ fuente que manda cuando hay conflicto con un manual académico, salvo que la ent
 - ⬜ X. Complicaciones del embarazo gemelar
 - ✅ XI. Metrorragias de la segunda mitad de la gestación *(entrada `metrorragia_segunda_mitad`: DPPNI, placenta previa, rotura uterina, más vasa previa y acretismo del manual Carvajal 2026, que la guía MINSAL no cubre)*
 - ⬜ XII. Colestasia intrahepática del embarazo
-- ⬜ XIII. Diabetes y embarazo
+- ✅ XIII. Diabetes y embarazo *(agregado a `diabetes_embarazo`: criterio real de insulinización en DMG -2 semanas/regla ALAD 2014, no los 7 días que traía la fuente académica-, aclaración de que el inicio es habitualmente ambulatorio en ARO, criterio de hospitalización para DMPG tipo 2, y tabla real de infusión de insulina intraparto; el capítulo no trae una tabla de derivación APS→ARO explícita como sí tiene el Cap. III de anemia, lo que confirma que el diagnóstico de DMG/DPG en nivel primario deriva siempre de inmediato)*
 - ⬜ XIV. Manejo de la isoinmunización Rh
 - ⬜ XV. Trombofilias
 - ⬜ XVI. Inmunizaciones en el embarazo y puerperio
@@ -54,9 +54,8 @@ fuente que manda cuando hay conflicto con un manual académico, salvo que la ent
 ## Estado actual
 
 Los 5 subcapítulos del bloque "Urgencias obstétricas" (XXXII), los dos capítulos siguientes
-(MME, feto muerto in útero) y el XI (Metrorragias) ya están completos en el banco. El próximo
-capítulo candidato por relevancia clínica y frecuencia sería el XIII (Diabetes y embarazo) — a
-decidir contigo cuando quieras seguir ampliando.
+(MME, feto muerto in útero), el XI (Metrorragias) y el XIII (Diabetes y embarazo) ya están
+completos en el banco. Próximo candidato a decidir con Cami cuando quiera seguir ampliando.
 
 **2026-08-17 — corrección de nivel de atención:** un caso de anemia en el embarazo generado por
 IA situaba a la paciente en control prenatal (CESFAM/nivel primario) pero le daba conductas

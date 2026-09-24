@@ -9,11 +9,13 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/router";
+import QRCode from "qrcode";
 import CaseSimulator from "../components/CaseSimulator";
 import ConsultaChat from "../components/ConsultaChat";
 import BrandHeader from "../components/BrandHeader";
 import { normalizeCase } from "../lib/caseUtils";
 import { CASO_EJEMPLO } from "../lib/ejemploCaso";
+import { TEMAS_CLINICOS } from "../lib/temasClinicos";
 import { getSupabaseBrowser } from "../lib/supabaseClient";
 
 // Id anónimo por navegador, para que la profesora también pueda probar la
@@ -29,7 +31,7 @@ function obtenerDeviceToken() {
   return token;
 }
 
-const FORM_INICIAL = { tema: "", ra: "", modo: "estandar", estilo: "Empático", tono: "Técnico-médico", limites: "" };
+const FORM_INICIAL = { tema: "", ra: "", modo: "estandar", estilo: "Empático", tono: "Técnico-médico", limites: "", asignaturaId: "" };
 
 const MODOS = [
   { id: "extendido", label: "Ficha clínica completa (extensa)", desc: "Anamnesis, examen físico y exámenes completos, visibles desde el inicio." },
@@ -48,6 +50,29 @@ export default function Generador() {
   const [sesion, setSesion] = useState(null); // { codigo, expiraEn }
   const [sesionError, setSesionError] = useState("");
   const [activandoSesion, setActivandoSesion] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState("");
+  const [qrAmpliado, setQrAmpliado] = useState(false);
+  const [asignaturas, setAsignaturas] = useState(null);
+
+  useEffect(() => {
+    if (!sesionAuth) return;
+    fetch("/api/perfil/asignaturas", { headers: { Authorization: "Bearer " + sesionAuth.access_token } })
+      .then((r) => r.json())
+      .then((data) => setAsignaturas(data.asignaturas || []))
+      .catch(() => setAsignaturas([]));
+  }, [sesionAuth]);
+
+  useEffect(() => {
+    setQrAmpliado(false);
+    if (!sesion) {
+      setQrDataUrl("");
+      return;
+    }
+    const url = window.location.origin + "/simulador/" + sesion.codigo;
+    QRCode.toDataURL(url, { margin: 1, width: 600 })
+      .then(setQrDataUrl)
+      .catch(() => setQrDataUrl(""));
+  }, [sesion]);
 
   useEffect(() => {
     const supabase = getSupabaseBrowser();
@@ -131,7 +156,19 @@ export default function Generador() {
     }).then(async (res) => {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "No se pudo obtener respuesta de la paciente virtual");
-      return data.respuesta;
+      return data;
+    });
+  }
+
+  function obtenerCierreConsultaPreview(mensajes) {
+    return fetch("/api/sesiones/" + encodeURIComponent(sesion.codigo) + "/consulta-cierre", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mensajes }),
+    }).then(async (res) => {
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "No se pudo generar la retroalimentación");
+      return data;
     });
   }
 
@@ -184,15 +221,38 @@ export default function Generador() {
       {pantalla === "form" && (
         <form onSubmit={generar}>
           <div className="card">
+            {asignaturas && asignaturas.length > 0 ? (
+              <div className="field">
+                <label htmlFor="f-asignatura">Asignatura</label>
+                <select id="f-asignatura" value={form.asignaturaId} onChange={(e) => actualizarCampo("asignaturaId", e.target.value)}>
+                  <option value="">Sin asignatura específica</option>
+                  {asignaturas.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : asignaturas && asignaturas.length === 0 ? (
+              <p className="footnote" style={{ marginTop: 0, textAlign: "left" }}>
+                Todavía no tienes asignaturas con syllabus. <a href="/perfil">Agrega una en tu perfil</a> para calibrar mejor tus casos.
+              </p>
+            ) : null}
             <div className="field">
               <label htmlFor="f-tema">Tema clínico</label>
               <input
                 id="f-tema"
                 type="text"
+                list="temas-clinicos"
                 placeholder="Ej: distocia de hombros, sepsis neonatal..."
                 value={form.tema}
                 onChange={(e) => actualizarCampo("tema", e.target.value)}
               />
+              <datalist id="temas-clinicos">
+                {TEMAS_CLINICOS.map((t) => (
+                  <option key={t} value={t} />
+                ))}
+              </datalist>
             </div>
             <div className="field">
               <label htmlFor="f-ra">Resultado de aprendizaje esperado (RA)</label>
@@ -286,12 +346,41 @@ export default function Generador() {
             {sesion ? (
               <div>
                 <p className="section-text" style={{ marginBottom: 8 }}>
-                  Dicta este código en clase. Expira el {new Date(sesion.expiraEn).toLocaleString("es-CL")}.
+                  Dicta este código en clase o que lo escaneen con el QR.
                 </p>
-                <div className="code-display">{sesion.codigo}</div>
+                <div className="sesion-row">
+                  <div className="code-display">{sesion.codigo}</div>
+                  {qrDataUrl && (
+                    <button type="button" className="sesion-qr-btn" onClick={() => setQrAmpliado(true)} aria-label="Ampliar código QR">
+                      <img className="sesion-qr" src={qrDataUrl} alt={"Código QR para entrar al simulador con el código " + sesion.codigo} />
+                    </button>
+                  )}
+                </div>
                 <p className="footnote" style={{ marginTop: 0 }}>
-                  Las y los estudiantes entran en <code>/simulador/{sesion.codigo}</code>, sin cuenta.
+                  Las y los estudiantes entran en <code>/simulador/{sesion.codigo}</code> o escaneando el QR, sin cuenta.
                 </p>
+                <a href={"/progreso/" + sesion.codigo} className="footnote" style={{ display: "block", marginTop: 4 }}>
+                  Ver progreso de mis estudiantes →
+                </a>
+                {sesion.avisoTope && (
+                  <p className="feedback-text" style={{ color: "var(--danger)", marginTop: 10 }}>
+                    {sesion.avisoTope.institucion} ya activó {sesion.avisoTope.sesionesEsteMes} sesiones este mes (tope del plan: {sesion.avisoTope.tope}).
+                    Conviene conversar un cambio de plan.
+                  </p>
+                )}
+                {qrAmpliado && (
+                  <div className="qr-modal-backdrop" onClick={() => setQrAmpliado(false)}>
+                    <div className="qr-modal" onClick={(e) => e.stopPropagation()}>
+                      <img src={qrDataUrl} alt={"Código QR ampliado para entrar al simulador con el código " + sesion.codigo} />
+                      <div className="code-display" style={{ marginTop: 14 }}>
+                        {sesion.codigo}
+                      </div>
+                      <button type="button" className="secondary-btn" style={{ marginTop: 14 }} onClick={() => setQrAmpliado(false)}>
+                        Cerrar
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
               <div>
@@ -310,13 +399,21 @@ export default function Generador() {
             )}
           </div>
           {caso.modo === "consulta" ? (
-            sesion ? (
-              <ConsultaChat caso={caso} enviarMensaje={enviarMensajeConsultaPreview} />
-            ) : (
-              <div className="card">
-                <p className="section-text">Activa una sesión en vivo para poder probar la conversación con la paciente virtual (corre contra el servidor, no localmente).</p>
-              </div>
-            )
+            <>
+              {caso.guion && (
+                <div className="card">
+                  <p className="section-label first">Qué se espera evaluar en esta consulta (solo tú la ves)</p>
+                  <p className="section-text">{caso.guion.conductaEsperada}</p>
+                </div>
+              )}
+              {sesion ? (
+                <ConsultaChat caso={caso} enviarMensaje={enviarMensajeConsultaPreview} obtenerCierre={obtenerCierreConsultaPreview} />
+              ) : (
+                <div className="card">
+                  <p className="section-text">Activa una sesión en vivo para poder probar la conversación con la paciente virtual (corre contra el servidor, no localmente).</p>
+                </div>
+              )}
+            </>
           ) : casoId ? (
             sesion ? (
               <CaseSimulator

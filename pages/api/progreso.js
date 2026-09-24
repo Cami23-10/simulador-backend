@@ -10,9 +10,12 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Método no permitido" });
   }
 
-  const { sesionId, deviceToken, nodoActual, puntaje, respuestas } = req.body || {};
+  const { sesionId, deviceToken, nodoActual, puntaje, respuestas, nombreEstudiante } = req.body || {};
   if (!sesionId || !deviceToken) {
     return res.status(400).json({ error: "Falta sesionId o deviceToken." });
+  }
+  if (!nombreEstudiante || !nombreEstudiante.trim()) {
+    return res.status(400).json({ error: "Falta el nombre del/la estudiante." });
   }
 
   const supabase = getSupabaseAdmin();
@@ -24,6 +27,7 @@ export default async function handler(req, res) {
     {
       sesion_id: sesionId,
       device_token: deviceToken,
+      nombre_estudiante: nombreEstudiante.trim(),
       nodo_actual: nodoActual ?? 0,
       puntaje: puntaje ?? 0,
       respuestas: respuestas ?? [],

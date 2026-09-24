@@ -29,6 +29,7 @@ export default function SimuladorPorCodigo() {
   const [sesionId, setSesionId] = useState(null);
   const [errorMsg, setErrorMsg] = useState("");
   const [guardarProgreso, setGuardarProgreso] = useState(false);
+  const [nombreEstudiante, setNombreEstudiante] = useState("");
 
   useEffect(() => {
     if (!codigo) return;
@@ -84,11 +85,11 @@ export default function SimuladorPorCodigo() {
   }
 
   function onProgress({ nodeIndex, puntaje, respuestas }) {
-    if (!guardarProgreso) return;
+    if (!guardarProgreso || !nombreEstudiante.trim()) return;
     fetch("/api/progreso", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sesionId, deviceToken: obtenerDeviceToken(), nodoActual: nodeIndex, puntaje, respuestas }),
+      body: JSON.stringify({ sesionId, deviceToken: obtenerDeviceToken(), nombreEstudiante, nodoActual: nodeIndex, puntaje, respuestas }),
     }).catch(() => {});
   }
 
@@ -100,16 +101,28 @@ export default function SimuladorPorCodigo() {
     }).then(async (res) => {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "No se pudo obtener respuesta de la paciente virtual");
-      return data.respuesta;
+      return data;
+    });
+  }
+
+  function obtenerCierreConsulta(mensajes) {
+    return fetch("/api/sesiones/" + encodeURIComponent(codigo) + "/consulta-cierre", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mensajes }),
+    }).then(async (res) => {
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "No se pudo generar la retroalimentación");
+      return data;
     });
   }
 
   function onProgressConsulta(mensajes) {
-    if (!guardarProgreso) return;
+    if (!guardarProgreso || !nombreEstudiante.trim()) return;
     fetch("/api/progreso", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sesionId, deviceToken: obtenerDeviceToken(), nodoActual: mensajes.length, puntaje: 0, respuestas: mensajes }),
+      body: JSON.stringify({ sesionId, deviceToken: obtenerDeviceToken(), nombreEstudiante, nodoActual: mensajes.length, puntaje: 0, respuestas: mensajes }),
     }).catch(() => {});
   }
 
@@ -135,14 +148,27 @@ export default function SimuladorPorCodigo() {
 
       {estado === "listo" && caso && (
         <>
-          <label style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16, fontSize: 14 }}>
+          <label style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: guardarProgreso ? 8 : 16, fontSize: 14 }}>
             <input type="checkbox" checked={guardarProgreso} onChange={(e) => setGuardarProgreso(e.target.checked)} />
             {caso.modo === "consulta"
-              ? "Guardar esta conversación para que tu profesora/profesor la revise (recomendado, anónimo)"
-              : "Guardar mi progreso para que mi profesora/profesor lo vea (opcional, anónimo)"}
+              ? "Guardar esta conversación para que tu profesora/profesor la revise (recomendado)"
+              : "Guardar mi progreso para que mi profesora/profesor lo revise (opcional)"}
           </label>
+          {guardarProgreso && (
+            <div className="field">
+              <label htmlFor="f-nombre-estudiante">Tu nombre y apellido</label>
+              <input
+                id="f-nombre-estudiante"
+                type="text"
+                placeholder="Ej: María Pérez"
+                value={nombreEstudiante}
+                onChange={(e) => setNombreEstudiante(e.target.value)}
+              />
+              {!nombreEstudiante.trim() && <p className="footnote" style={{ margin: "4px 0 0", textAlign: "left" }}>Escribe tu nombre para que tu progreso quede guardado.</p>}
+            </div>
+          )}
           {caso.modo === "consulta" ? (
-            <ConsultaChat caso={caso} enviarMensaje={enviarMensajeConsulta} onProgress={onProgressConsulta} />
+            <ConsultaChat caso={caso} enviarMensaje={enviarMensajeConsulta} obtenerCierre={obtenerCierreConsulta} onProgress={onProgressConsulta} />
           ) : (
             <CaseSimulator caso={caso} siguienteNodo={siguienteNodo} getResumen={getResumen} onProgress={onProgress} />
           )}

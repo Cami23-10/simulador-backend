@@ -75,18 +75,28 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "Completa al menos el tema clínico y el resultado de aprendizaje." });
   }
   const modo = MODOS_VALIDOS.includes(form.modo) ? form.modo : "estandar";
-  const perfilSemestre = profesor.perfil_semestre || "";
+
+  const supabase = getSupabaseAdmin();
+  let perfilSemestre = "";
+  if (supabase && form.asignaturaId) {
+    const { data: asignatura } = await supabase
+      .from("asignaturas")
+      .select("perfil_semestre")
+      .eq("id", form.asignaturaId)
+      .eq("profesor_id", profesor.id)
+      .maybeSingle();
+    perfilSemestre = asignatura?.perfil_semestre || "";
+  }
 
   try {
     const caseData =
       modo === "consulta" ? await generarCasoConsulta(form, perfilSemestre) : await generarCasoRamificado(form, perfilSemestre, modo);
 
-    const supabase = getSupabaseAdmin();
     let casoId = null;
     if (supabase) {
       const { data, error } = await supabase
         .from("casos")
-        .insert({ profesor_id: profesor.id, form, data: caseData })
+        .insert({ profesor_id: profesor.id, asignatura_id: form.asignaturaId || null, form, data: caseData })
         .select("id")
         .single();
       if (error) {
