@@ -64,6 +64,13 @@ Dos cosas se filtran siempre en el servidor, y romper esto rompe el producto:
 2. **El `guion` del modo consulta** — `sanitizeCaseForClient()` filtra diagnóstico, hallazgos
    clave y conducta esperada. Equivale a mandar las respuestas correctas.
 
+Ese filtrado solo sirve si la base de datos no se puede consultar por otra vía. Por eso
+`sql/008_rls.sql` activa RLS en todas las tablas, sin políticas: con la clave anon no se lee
+ni se escribe nada. **El navegador no consulta tablas** — solo usa `supabase.auth.*` para login
+y sesión; todo el acceso a datos pasa por las API routes con la clave `service_role`, que salta
+RLS. Si alguna pantalla nueva necesita leer datos, mueve esa lectura a una API route en vez de
+agregar una política o desactivar RLS.
+
 ### Separación `lib/prompts.js` ↔ `lib/caseUtils.js`
 
 Deliberada, por tamaño de bundle. Las páginas React necesitan `normalizeCase()` /
